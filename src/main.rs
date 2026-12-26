@@ -995,6 +995,7 @@ impl Exerciser {
                 .add(pg_offset)
                 .copy_to(buf.as_mut_ptr(), size);
             self.check_eofpage(offset, p.as_ptr(), size);
+            munmap(p, map_size).unwrap();
         }
     }
 

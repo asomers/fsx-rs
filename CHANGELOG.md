@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Removed
+
+- Dropped support for FreeBSD 13.  `fspacectl` is now assumed to be available
+  on all FreeBSD targets.
+
 ## [0.3.2] - 2026-07-13
 
 ### Fixed

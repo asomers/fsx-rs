@@ -1668,7 +1668,7 @@ impl Exerciser {
             swidth = self.swidth
         );
         cfg_if! {
-            if #[cfg(have_fspacectl)] {
+            if #[cfg(target_os = "freebsd")] {
                 nix::fcntl::fspacectl_all(
                     self.file.as_raw_fd(),
                     offset as i64,

@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Added support for 64-bit file offsets.  Operation sequences are unchanged
+  when `flen` fits in 32 bits.
+
 ### Fixed
 
 - Fixed a resource leak with `mapread`.

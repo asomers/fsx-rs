@@ -5,6 +5,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a resource leak with `mapread`.
+
 ### Removed
 
 - Dropped support for FreeBSD 13.  `fspacectl` is now assumed to be available

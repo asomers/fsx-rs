@@ -924,6 +924,9 @@ impl Exerciser {
                 ooffset,
                 size,
             ));
+            if self.skip() {
+                return;
+            }
             let loglevel = self.loglevel(ioffset, Some(ooffset), size);
             log!(
                 loglevel,

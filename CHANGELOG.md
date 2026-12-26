@@ -9,6 +9,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 - Fixed a resource leak with `mapread`.
 
+- `copy_file_range` now honors `-b` like other ops.
+
 ### Removed
 
 - Dropped support for FreeBSD 13.  `fspacectl` is now assumed to be available

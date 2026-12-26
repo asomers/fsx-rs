@@ -264,9 +264,8 @@ const fn default_flen() -> u64 {
 #[derive(Debug, Default, Deserialize)]
 struct Config {
     /// Maximum file size
-    // NB: could be u64, but the C-based FSX only works with 32-bit file sizes
     #[serde(default)]
-    flen: Option<u32>,
+    flen: Option<u64>,
 
     /// Disable verifications of file size
     #[serde(default)]
@@ -309,9 +308,15 @@ impl Config {
 
     /// Validate compatibility with these CLI arguments
     fn validate(&self, cli: &Cli) {
-        if self.flen == Some(0) {
-            eprintln!("error: file length must be greater than zero");
-            process::exit(2);
+        if let Some(flen) = self.flen {
+            if flen == 0 {
+                eprintln!("error: file length must be greater than zero");
+                process::exit(2);
+            }
+            if isize::try_from(flen).is_err() || i64::try_from(flen).is_err() {
+                eprintln!("error: file length is too large");
+                process::exit(2);
+            }
         }
         if self.opsize.max == 0 {
             eprintln!(
@@ -1315,6 +1320,16 @@ impl Exerciser {
         }
     }
 
+    /// Random file offset.  Uses a 32-bit draw when `flen` fits in `u32` so
+    /// existing seeds stay stable.
+    fn rand_off(&mut self) -> u64 {
+        if self.flen <= u64::from(u32::MAX) {
+            self.rng.gen::<u32>() as u64
+        } else {
+            self.rng.gen::<u64>()
+        }
+    }
+
     /// Should this step be skipped as not part of the test plan?
     fn skip(&self) -> bool {
         self.steps <= self.simulatedopcount || Some(self.steps) == self.inject
@@ -1511,7 +1526,7 @@ impl Exerciser {
         self.steps += 1;
 
         let mut size = self.rng.gen_range(self.opsize.min..=self.opsize.max);
-        let mut offset: u64 = self.rng.gen::<u32>() as u64;
+        let mut offset: u64 = self.rand_off();
 
         match op {
             Op::CloseOpen => self.closeopen(),
@@ -1529,7 +1544,7 @@ impl Exerciser {
                 }
             }
             Op::Truncate => {
-                let fsize = u64::from(self.rng.gen::<u32>()) % self.flen;
+                let fsize = self.rand_off() % self.flen;
                 self.truncate(fsize)
             }
             Op::Invalidate => self.invalidate(),
@@ -1579,7 +1594,7 @@ impl Exerciser {
                 self.punch_hole(offset, size as u64)
             }
             Op::CopyFileRange => {
-                let ooffset: u64 = self.rng.gen::<u32>() as u64;
+                let ooffset: u64 = self.rand_off();
                 self.copy_file_range(op, offset, ooffset, size);
             }
         }
@@ -1771,7 +1786,7 @@ impl Exerciser {
             oo.create(true).truncate(true);
         }
         let mut file = oo.open(&cli.fname).expect("Cannot create file");
-        let flen = conf.flen.map(u64::from).unwrap_or_else(|| {
+        let flen = conf.flen.unwrap_or_else(|| {
             if conf.blockmode {
                 let md = file.metadata().unwrap();
                 let ft = md.file_type();
@@ -1788,6 +1803,10 @@ impl Exerciser {
         });
         if flen == 0 {
             error!("ERROR: file length must be greater than zero");
+            process::exit(2);
+        }
+        if isize::try_from(flen).is_err() || i64::try_from(flen).is_err() {
+            error!("ERROR: file length is too large");
             process::exit(2);
         }
         let nosizechecks = if !conf.blockmode {

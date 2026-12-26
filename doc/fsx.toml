@@ -3,6 +3,7 @@
 # The file format is [TOML](https://toml.io/en/)
 
 # Maximum size in bytes for the file under test.
+# FSX keeps an in-memory image of the file, so RAM use scales with flen.
 # Default: 256 kB
 flen = 262144
 

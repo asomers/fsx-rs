@@ -8,10 +8,11 @@ use std::{
     num::{NonZeroU64, NonZeroUsize},
     os::unix::{
         fs::{FileExt, FileTypeExt},
-        io::{AsFd, AsRawFd, IntoRawFd, RawFd},
+        io::{AsFd, AsRawFd, RawFd},
     },
     path::PathBuf,
     process,
+    ptr,
 };
 
 use cfg_if::cfg_if;
@@ -851,19 +852,18 @@ impl Exerciser {
         }
         info!("{:width$} close/open", self.steps, width = self.stepwidth);
 
-        // We must remove and drop the old File before opening it, and that
-        // requires swapping its contents.
-        // Safe because we never access the uninitialized File object.
+        // Close before reopen: drop the File in place, then write the new one
+        // without running Drop on the stale file descriptor.  Do not panic
+        // between drop and write (unwind would drop the stale file descriptor).
         unsafe {
-            let placeholder: File = mem::MaybeUninit::zeroed().assume_init();
-            drop(mem::replace(&mut self.file, placeholder));
-            let newfile = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(&self.fname)
-                .expect("Cannot open file");
-            let placeholder = mem::replace(&mut self.file, newfile);
-            let _ = placeholder.into_raw_fd();
+            ptr::drop_in_place(&mut self.file);
+            match OpenOptions::new().read(true).write(true).open(&self.fname) {
+                Ok(f) => ptr::write(&mut self.file, f),
+                Err(e) => {
+                    error!("Cannot open file: {e}");
+                    process::exit(1);
+                }
+            }
         }
     }
 

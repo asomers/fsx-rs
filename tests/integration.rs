@@ -668,7 +668,7 @@ fn posix_fadvise() {
 
 #[cfg_attr(
     not(any(
-        have_fspacectl,
+        target_os = "freebsd",
         target_os = "android",
         target_os = "emscripten",
         target_os = "fuchsia",
@@ -714,7 +714,7 @@ fn punch_hole() {
 /// During punch hole, monitor affected byte ranges
 #[cfg_attr(
     not(any(
-        have_fspacectl,
+        target_os = "freebsd",
         target_os = "android",
         target_os = "emscripten",
         target_os = "fuchsia",
@@ -765,7 +765,7 @@ fn punch_hole_monitor() {
 /// Skip zero-length hole punches
 #[cfg_attr(
     not(any(
-        have_fspacectl,
+        target_os = "freebsd",
         target_os = "android",
         target_os = "emscripten",
         target_os = "fuchsia",

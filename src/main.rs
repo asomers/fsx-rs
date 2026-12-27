@@ -354,6 +354,15 @@ impl Config {
             eprintln!("error: must specify -P when using blockmode");
             process::exit(2);
         }
+        let weights = self.weights.values();
+        if weights.iter().any(|w| *w < 0.0) {
+            eprintln!("error: operation weights must not be negative");
+            process::exit(2);
+        }
+        if weights.iter().all(|w| *w == 0.0) {
+            eprintln!("error: at least one operation weight must be positive");
+            process::exit(2);
+        }
     }
 }
 
@@ -417,6 +426,27 @@ struct Weights {
     posix_fadvise:   f64,
     #[serde(default)]
     copy_file_range: f64,
+}
+
+impl Weights {
+    fn values(&self) -> [f64; 14] {
+        [
+            self.close_open,
+            self.invalidate,
+            self.mapread,
+            self.mapwrite,
+            self.read,
+            self.write,
+            self.truncate,
+            self.fsync,
+            self.fdatasync,
+            self.posix_fallocate,
+            self.punch_hole,
+            self.sendfile,
+            self.posix_fadvise,
+            self.copy_file_range,
+        ]
+    }
 }
 
 impl Default for Weights {

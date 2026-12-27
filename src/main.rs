@@ -753,12 +753,8 @@ impl Exerciser {
                     fwidth = self.fwidth,
                     swidth = self.swidth
                 );
-                let r = nix::fcntl::posix_fadvise(self.file.as_raw_fd(),
-                    offset as i64, size as i64, advice.0);
-                if let Err(e) = r {
-                    error!("posix_fadvise failed with {e}");
-                    self.fail();
-                }
+                self.check_io(nix::fcntl::posix_fadvise(self.file.as_raw_fd(),
+                    offset as i64, size as i64, advice.0), "posix_fadvise");
             }
         } else {
             fn posix_fadvise(&mut self, _: PosixFadviseAdvice, _: u64, _: u64) {
@@ -865,8 +861,9 @@ impl Exerciser {
 
     fn check_size(&mut self) {
         if !self.nosizechecks {
-            let size = self.file.metadata().unwrap().len();
-            let size_by_seek = self.file.seek(SeekFrom::End(0)).unwrap();
+            let size = self.check_io(self.file.metadata(), "stat").len();
+            let size_by_seek = self.file.seek(SeekFrom::End(0));
+            let size_by_seek = self.check_io(size_by_seek, "lseek");
             if size != self.file_size || size_by_seek != self.file_size {
                 error!(
                     "Size error: expected {:#x} but found {:#x} by stat and \
@@ -987,15 +984,20 @@ impl Exerciser {
         let mut inoff: i64 = inoff.try_into().unwrap();
         let mut outoff: i64 = outoff.try_into().unwrap();
         while len > 0 {
-            let r = nix::fcntl::copy_file_range(
-                self.file.as_fd(),
-                Some(&mut inoff),
-                self.file.as_fd(),
-                Some(&mut outoff),
-                len,
-            )
-            .unwrap();
-            assert!(r > 0, "0-length copy_file_range");
+            let r = self.check_io(
+                nix::fcntl::copy_file_range(
+                    self.file.as_fd(),
+                    Some(&mut inoff),
+                    self.file.as_fd(),
+                    Some(&mut outoff),
+                    len,
+                ),
+                "copy_file_range",
+            );
+            if r == 0 {
+                error!("0-length copy_file_range");
+                self.fail();
+            }
             len -= r;
         }
     }
@@ -1007,7 +1009,7 @@ impl Exerciser {
     }
 
     fn doread(&mut self, buf: &mut [u8], offset: u64, size: usize) {
-        let read = self.file.read_at(buf, offset).unwrap();
+        let read = self.check_io(self.file.read_at(buf, offset), "read");
         if read < size {
             error!("short read: {read:#x} bytes instead of {size:#x}");
             self.fail();
@@ -1019,27 +1021,29 @@ impl Exerciser {
         let pg_offset = offset as usize & page_mask;
         let map_size = pg_offset + size;
         unsafe {
-            let p = mmap(
-                None,
-                map_size.try_into().unwrap(),
-                ProtFlags::PROT_READ | ProtFlags::PROT_WRITE,
-                MapFlags::MAP_FILE | MapFlags::MAP_SHARED,
-                self.file.as_fd(),
-                offset as i64 - pg_offset as i64,
-            )
-            .unwrap();
+            let p = self.check_io(
+                mmap(
+                    None,
+                    map_size.try_into().unwrap(),
+                    ProtFlags::PROT_READ | ProtFlags::PROT_WRITE,
+                    MapFlags::MAP_FILE | MapFlags::MAP_SHARED,
+                    self.file.as_fd(),
+                    offset as i64 - pg_offset as i64,
+                ),
+                "mmap",
+            );
             p.as_ptr()
                 .cast::<u8>()
                 .add(pg_offset)
                 .copy_to(buf.as_mut_ptr(), size);
             self.check_eofpage(offset, p.as_ptr(), size);
-            munmap(p, map_size).unwrap();
+            self.check_io(munmap(p, map_size), "munmap");
         }
     }
 
     fn domapwrite(&mut self, cur_file_size: u64, size: usize, offset: u64) {
         if self.file_size > cur_file_size {
-            self.file.set_len(self.file_size).unwrap();
+            self.check_io(self.file.set_len(self.file_size), "truncate");
         }
         let buf = &self.good_buf[offset as usize..offset as usize + size];
         let page_mask = Self::getpagesize() as usize - 1;
@@ -1047,30 +1051,32 @@ impl Exerciser {
         let map_size = pg_offset + size;
         // Safety: good luck proving it's safe.
         unsafe {
-            let p = mmap(
-                None,
-                map_size.try_into().unwrap(),
-                ProtFlags::PROT_READ | ProtFlags::PROT_WRITE,
-                MapFlags::MAP_FILE | MapFlags::MAP_SHARED,
-                self.file.as_fd(),
-                offset as i64 - pg_offset as i64,
-            )
-            .unwrap();
+            let p = self.check_io(
+                mmap(
+                    None,
+                    map_size.try_into().unwrap(),
+                    ProtFlags::PROT_READ | ProtFlags::PROT_WRITE,
+                    MapFlags::MAP_FILE | MapFlags::MAP_SHARED,
+                    self.file.as_fd(),
+                    offset as i64 - pg_offset as i64,
+                ),
+                "mmap",
+            );
             p.as_ptr()
                 .cast::<u8>()
                 .add(pg_offset)
                 .copy_from(buf.as_ptr(), size);
             if !self.nomsyncafterwrite {
-                msync(p, map_size, MsFlags::MS_SYNC).unwrap();
+                self.check_io(msync(p, map_size, MsFlags::MS_SYNC), "msync");
             }
             self.check_eofpage(offset, p.as_ptr(), size);
-            munmap(p, map_size).unwrap();
+            self.check_io(munmap(p, map_size), "munmap");
         }
     }
 
     fn dowrite(&mut self, _cur_file_size: u64, size: usize, offset: u64) {
         let buf = &self.good_buf[offset as usize..offset as usize + size];
-        let written = self.file.write_at(buf, offset).unwrap();
+        let written = self.check_io(self.file.write_at(buf, offset), "write");
         if written != size {
             error!("short write: {written:#x} bytes instead of {size:#x}");
             self.fail();
@@ -1276,6 +1282,16 @@ impl Exerciser {
         process::exit(1);
     }
 
+    fn check_io<T, E: fmt::Display>(&self, r: Result<T, E>, what: &str) -> T {
+        match r {
+            Ok(v) => v,
+            Err(e) => {
+                error!("{what} failed: {e}");
+                self.fail();
+            }
+        }
+    }
+
     /// Wrapper around read-like operations
     fn read_like<F>(&mut self, op: Op, offset: u64, size: usize, f: F)
     where
@@ -1441,7 +1457,7 @@ impl Exerciser {
             return;
         }
         info!("{:width$} fsync", self.steps, width = self.stepwidth);
-        self.file.sync_all().unwrap();
+        self.check_io(self.file.sync_all(), "fsync");
     }
 
     fn fdatasync(&mut self) {
@@ -1451,7 +1467,7 @@ impl Exerciser {
             return;
         }
         info!("{:width$} fdatasync", self.steps, width = self.stepwidth);
-        self.file.sync_data().unwrap();
+        self.check_io(self.file.sync_data(), "fdatasync");
     }
 
     fn gendata(&mut self, offset: u64, mut size: usize) {
@@ -1496,17 +1512,19 @@ impl Exerciser {
             width = self.stepwidth
         );
         unsafe {
-            let p = mmap(
-                None,
-                len.try_into().unwrap(),
-                ProtFlags::PROT_READ | ProtFlags::PROT_WRITE,
-                MapFlags::MAP_FILE | MapFlags::MAP_SHARED,
-                self.file.as_fd(),
-                0,
-            )
-            .unwrap();
-            msync(p, 0, MsFlags::MS_INVALIDATE).unwrap();
-            munmap(p, len).unwrap();
+            let p = self.check_io(
+                mmap(
+                    None,
+                    len.try_into().unwrap(),
+                    ProtFlags::PROT_READ | ProtFlags::PROT_WRITE,
+                    MapFlags::MAP_FILE | MapFlags::MAP_SHARED,
+                    self.file.as_fd(),
+                    0,
+                ),
+                "mmap",
+            );
+            self.check_io(msync(p, 0, MsFlags::MS_INVALIDATE), "msync");
+            self.check_io(munmap(p, len), "munmap");
         }
     }
 
@@ -1718,11 +1736,11 @@ impl Exerciser {
         );
         cfg_if! {
             if #[cfg(target_os = "freebsd")] {
-                nix::fcntl::fspacectl_all(
+                self.check_io(nix::fcntl::fspacectl_all(
                     self.file.as_raw_fd(),
                     offset as i64,
                     len as i64
-                ).unwrap();
+                ), "fspacectl");
             } else if #[cfg(any(
                     target_os = "android",
                     target_os = "emscripten",
@@ -1731,13 +1749,13 @@ impl Exerciser {
                 ))] {
                 use nix::fcntl::FallocateFlags;
 
-                nix::fcntl::fallocate(
+                self.check_io(nix::fcntl::fallocate(
                     self.file.as_raw_fd(),
                     FallocateFlags::FALLOC_FL_PUNCH_HOLE |
                         FallocateFlags::FALLOC_FL_KEEP_SIZE,
                     offset as i64,
                     len as i64
-                ).unwrap();
+                ), "fallocate");
             } else {
                 eprintln!("hole punching is not supported on this platform.");
                 process::exit(1);
@@ -1777,7 +1795,7 @@ impl Exerciser {
             stepwidth = self.stepwidth,
             fwidth = self.fwidth
         );
-        self.file.set_len(size).unwrap();
+        self.check_io(self.file.set_len(size), "truncate");
     }
 
     fn write(&mut self, offset: u64, size: usize) {
@@ -1785,10 +1803,11 @@ impl Exerciser {
     }
 
     fn writefileimage(&mut self) {
-        let written = self
-            .file
-            .write_at(&self.good_buf[..self.file_size as usize], 0)
-            .unwrap();
+        let written = self.check_io(
+            self.file
+                .write_at(&self.good_buf[..self.file_size as usize], 0),
+            "write",
+        );
         if written as u64 != self.file_size {
             error!(
                 "short write: {:#x} bytes instead of {:#x}",
@@ -1797,7 +1816,7 @@ impl Exerciser {
             self.fail();
         }
         if !self.blockmode {
-            self.file.set_len(self.file_size).unwrap();
+            self.check_io(self.file.set_len(self.file_size), "truncate");
         }
     }
 
@@ -1815,15 +1834,15 @@ impl Exerciser {
         if !conf.blockmode {
             oo.create(true).truncate(true);
         }
-        let mut file = oo.open(&cli.fname).expect("Cannot create file");
+        let mut file = startup_io(oo.open(&cli.fname), "open");
         let flen = conf.flen.unwrap_or_else(|| {
             if conf.blockmode {
-                let md = file.metadata().unwrap();
+                let md = startup_io(file.metadata(), "stat");
                 let ft = md.file_type();
                 if ft.is_file() {
                     md.len()
                 } else if ft.is_char_device() || ft.is_block_device() {
-                    mediasize(file.as_raw_fd()).unwrap()
+                    startup_io(mediasize(file.as_raw_fd()), "ioctl")
                 } else {
                     unimplemented!()
                 }
@@ -1851,7 +1870,7 @@ impl Exerciser {
         let good_buf = vec![0u8; flen as usize];
         if conf.blockmode {
             // Zero existing file
-            file.write_all(&good_buf).unwrap();
+            startup_io(file.write_all(&good_buf), "write");
         }
         let mut rng = XorShiftRng::seed_from_u64(seed);
         rng.fill_bytes(&mut original_buf[..]);
@@ -1907,6 +1926,13 @@ impl Exerciser {
             wi,
         }
     }
+}
+
+fn startup_io<T, E: fmt::Display>(r: Result<T, E>, what: &str) -> T {
+    r.unwrap_or_else(|e| {
+        error!("{what} failed: {e}");
+        process::exit(1);
+    })
 }
 
 fn main() {

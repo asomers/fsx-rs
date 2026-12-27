@@ -12,6 +12,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- I/O errors during the test now dump the operation log and `.fsxgood` file
+  instead of panicking.
+
 - All-zero or negative operation weights are now a config error instead of a
   panic.
 

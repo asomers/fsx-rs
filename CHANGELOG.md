@@ -12,6 +12,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- All-zero or negative operation weights are now a config error instead of a
+  panic.
+
 - Fixed a resource leak with `mapread`.
 
 - `copy_file_range` now honors `-b` like other ops.

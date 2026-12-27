@@ -409,6 +409,40 @@ truncate = 0",
     );
 }
 
+#[test]
+fn zero_weights() {
+    let mut cf = NamedTempFile::new().unwrap();
+    cf.write_all(
+        b"[weights]
+mapread = 0
+mapwrite = 0
+read = 0
+write = 0
+truncate = 0",
+    )
+    .unwrap();
+
+    let tf = NamedTempFile::new().unwrap();
+
+    let cmd = Command::new(cargo_bin!("fsx"))
+        .args(["-N1", "-S1"])
+        .arg("-f")
+        .arg(cf.path())
+        .arg(tf.path())
+        .assert()
+        .failure();
+
+    let actual_stderr = CString::new(cmd.get_output().stderr.clone())
+        .unwrap()
+        .into_string()
+        .unwrap();
+    assert_eq!(
+        actual_stderr,
+        "error: at least one operation weight must be positive
+"
+    );
+}
+
 /// flen is optional with blockmode, but can be used to limit RAM consumption
 #[test]
 fn blockmode_flen() {

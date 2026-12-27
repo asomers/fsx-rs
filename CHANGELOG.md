@@ -9,28 +9,35 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 - Added support for 64-bit file offsets.  Operation sequences are unchanged
   when `flen` fits in 32 bits.
+  ([#74](https://github.com/asomers/fsx-rs/pull/74))
 
 ### Changed
 
 - Default weights for read, write, mapread, mapwrite, and truncate are now 10
   even when `[weights]` is omitted.
+  ([#74](https://github.com/asomers/fsx-rs/pull/74))
 
 ### Fixed
 
 - I/O errors during the test now dump the operation log and `.fsxgood` file
   instead of panicking.
+  ([#74](https://github.com/asomers/fsx-rs/pull/74))
 
 - All-zero or negative operation weights are now a config error instead of a
   panic.
+  ([#74](https://github.com/asomers/fsx-rs/pull/74))
 
 - Fixed a resource leak with `mapread`.
+  ([#74](https://github.com/asomers/fsx-rs/pull/74))
 
 - `copy_file_range` now honors `-b` like other ops.
+  ([#74](https://github.com/asomers/fsx-rs/pull/74))
 
 ### Removed
 
 - Dropped support for FreeBSD 13.  `fspacectl` is now assumed to be available
   on all FreeBSD targets.
+  ([#74](https://github.com/asomers/fsx-rs/pull/74))
 
 ## [0.3.2] - 2026-07-13
 

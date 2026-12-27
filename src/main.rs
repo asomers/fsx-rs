@@ -372,7 +372,7 @@ const fn default_opsize_max() -> usize {
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 struct Opsize {
-    /// Minium size for operations
+    /// Minimum size for operations
     #[serde(default)]
     min:   usize,
     /// Maximum size for operations
@@ -392,39 +392,22 @@ impl Default for Opsize {
     }
 }
 
-const fn default_weight() -> f64 {
-    10.0
-}
-
 #[derive(Debug, Deserialize)]
+#[serde(default)]
 struct Weights {
-    #[serde(default)]
     close_open:      f64,
-    #[serde(default)]
     invalidate:      f64,
-    #[serde(default = "default_weight")]
     mapread:         f64,
-    #[serde(default = "default_weight")]
     mapwrite:        f64,
-    #[serde(default = "default_weight")]
     read:            f64,
-    #[serde(default = "default_weight")]
     write:           f64,
-    #[serde(default = "default_weight")]
     truncate:        f64,
-    #[serde(default)]
     fsync:           f64,
-    #[serde(default)]
     fdatasync:       f64,
-    #[serde(default)]
     posix_fallocate: f64,
-    #[serde(default)]
     punch_hole:      f64,
-    #[serde(default)]
     sendfile:        f64,
-    #[serde(default)]
     posix_fadvise:   f64,
-    #[serde(default)]
     copy_file_range: f64,
 }
 
@@ -454,11 +437,11 @@ impl Default for Weights {
         Weights {
             close_open:      0.0,
             invalidate:      0.0,
-            mapread:         1.0,
-            mapwrite:        1.0,
-            read:            1.0,
-            write:           1.0,
-            truncate:        1.0,
+            mapread:         10.0,
+            mapwrite:        10.0,
+            read:            10.0,
+            write:           10.0,
+            truncate:        10.0,
             fsync:           0.0,
             fdatasync:       0.0,
             posix_fallocate: 0.0,
@@ -1689,7 +1672,7 @@ impl Exerciser {
         match r {
             Ok(()) => (),
             Err(nix::Error::EINVAL | nix::Error::EOPNOTSUPP) => {
-                // POSIX specifies either EINVAL or EOPNOTSUPPT to indicate that
+                // POSIX specifies either EINVAL or EOPNOTSUPP to indicate that
                 // the file system does not support posix_fallocate.
                 eprintln!("Test file system does not support posix_fallocate.");
                 self.fail();

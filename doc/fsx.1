@@ -1,4 +1,4 @@
-.Dd December 29, 2023
+.Dd December 27, 2026
 .Dt FSX 1
 .Os
 .Sh NAME
@@ -13,7 +13,7 @@
 .Op Fl N Ar NUMOPS
 .Op Fl P Ar DIRPATH
 .Op Fl S Ar SEED
-.Op Ar FILENAME
+.Ar FILENAME
 .Sh DESCRIPTION
 The
 .Nm
@@ -42,7 +42,7 @@ Load configuration from
 .Ar PATH .
 The configuration file describes the types of operations that
 .Nm
-will issue, whereas the other operations describe how
+will issue, whereas the other options describe how
 .Nm
 will issue them.
 Generally the user should customize the configuration file for each file system
@@ -50,7 +50,7 @@ of interest.
 See the example configuration file for documentation of its contents.
 .It Fl m Ar FROM:TO
 Monitor operations within the byte range
-.Ar [FROM,TO).
+.Ar [FROM,TO].
 All operations in this range will be logged at the
 .Dv LOG_WARN
 log level.

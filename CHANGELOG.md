@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - Added support for 64-bit file offsets.  Operation sequences are unchanged
   when `flen` fits in 32 bits.
 
+### Changed
+
+- Default weights for read, write, mapread, mapwrite, and truncate are now 10
+  even when `[weights]` is omitted.
+
 ### Fixed
 
 - I/O errors during the test now dump the operation log and `.fsxgood` file
